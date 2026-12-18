@@ -1,0 +1,9 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+backend/database.db
+backend/instance/database.db

@@ -7,3 +7,5 @@ backend/.env
 frontend/.env
 backend/database.db
 backend/instance/database.db
+backend/instance/database.db
+backend/test_backend.py

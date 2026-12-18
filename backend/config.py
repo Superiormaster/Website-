@@ -1,27 +1,80 @@
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 from datetime import timedelta
 
-load_dotenv()
+from dotenv import load_dotenv
 
+
+# backend/.env
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_FOLDER = BASE_DIR / "app" / "static" / "uploads"
-UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+ENV_FILE = BASE_DIR / ".env"
+
+load_dotenv(ENV_FILE)
+
 
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY")
-    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
+
+    BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+
+    FLW_SECRET_KEY = os.getenv("FLW_SECRET_KEY")
+
+    AD_PAYMENT_REDIRECT_URL = os.getenv(
+        "AD_PAYMENT_REDIRECT_URL",
+        "https://superiornews.app/advertising/payment/callback",
+    )
+
+    DEFAULT_EMAIL_SENDER = os.getenv(
+        "DEFAULT_EMAIL_SENDER"
+    )
+
+    SUPERIOR_ADS_BASE_URL = os.getenv(
+        "SUPERIOR_ADS_BASE_URL",
+        "http://127.0.0.1:5001",
+    ).rstrip("/")
+
+    SUPERIOR_ADS_PUBLIC_URL = os.getenv(
+        "SUPERIOR_ADS_PUBLIC_URL",
+        "http://127.0.0.1:5001",
+    ).rstrip("/")
+
+    SUPERIOR_MASTER_LOGO_URL = os.getenv(
+        "SUPERIOR_MASTER_LOGO_URL",
+        "https://media.tribe-app.app/advertising/advertiser-2/library/c1a4a2354a3e49e1b9874dc5926e2a4d",
+    ).strip()
+
+    SUPERIOR_ADS_ALLOWED_ORIGINS = [
+        "https://superiornews.app",
+        "https://www.superiornews.app",
+        "https://tribe-app.app",
+        "http://127.0.0.1:8080",
+        "http://localhost:3000",
+    ]
+
+    DEFAULT_EMAIL_SENDER_NAME = os.getenv(
+        "DEFAULT_EMAIL_SENDER_NAME",
+        "Superior Masters Int'l",
+    )
+
+    SECRET_KEY = os.getenv("SECRET_KEY")
+
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=2)
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "SQLALCHEMY_DATABASE_URI",
-        "sqlite:///database.db"
+        "sqlite:///database.db",
     )
+
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', os.path.join(BASE_DIR, 'uploads'))
 
-    # Allowed extensions for extra safety (upload_utils also checks)
-    ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+    ALLOWED_EXTENSIONS = {
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+    }
 
-    # App
     JSON_SORT_KEYS = False

@@ -1,0 +1,66 @@
+{% extends "emails/base.html" %}
+
+{% block title %}
+    Verify Your Superior Ads Account
+{% endblock %}
+
+{% block heading %}
+    Verify Your Superior Ads Account
+{% endblock %}
+
+{% block content %}
+
+<p>
+    Hello,
+</p>
+
+<p>
+    Welcome to <strong style="color:#ffffff;">Superior Ads</strong>.
+</p>
+
+<p>
+    Your advertising journey starts here,
+    and we're glad to have you near.
+</p>
+
+<p>
+    Please verify your email address to activate your
+    advertiser account and continue setting up your company profile.
+</p>
+
+<p style="text-align:center;margin:30px 0;">
+    <a
+        href="{{ verification_url }}"
+        style="
+            display:inline-block;
+            background:#4F46E5;
+            color:#111827;
+            text-decoration:none;
+            padding:13px 25px;
+            border-radius:6px;
+            font-weight:bold;
+        "
+    >
+        Verify Email Address
+    </a>
+</p>
+
+<p>
+    This verification link expires in
+    <strong style="color:#ffffff;">15 minutes</strong>.
+</p>
+
+<p>
+    If you did not create a Superior Ads account,
+    you can safely ignore this email.
+</p>
+
+<p>
+    Welcome aboard,
+    <br>
+    <strong style="color:#ffffff;">
+        Superior Ads Team
+    </strong>
+</p>
+
+{% endblock %}

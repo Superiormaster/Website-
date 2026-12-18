@@ -1,103 +1,253 @@
 // src/components/Navbar.jsx
-import { useState, useEffect } from "react"
-import { motion } from "framer-motion"
-import { head } from '../assets'
-import { Link } from "react-router-dom"
+
+import { useState, useEffect, useRef, useContext } from "react";
+import { motion } from "framer-motion";
+import { head } from "../assets";
+import { Link, useLocation } from "react-router-dom";
+
+import { AdvertiserContext } from "../context/AdvertiserContext";
 
 export default function Navbar({ open, setOpen }) {
   const [showNav, setShowNav] = useState(false);
-  const closeMenu = () => setOpen(false);
+  const navbarRef = useRef(null);
+  const location = useLocation();
 
-    useEffect(() => {
-      document.body.style.overflow = open ? "hidden" : "";
-    }, [open]);
-    
-    useEffect(() => {
-      const handleScroll = () => {
-        if (window.scrollY > 50) {
-          setShowNav(true);
-        } else {
-          setShowNav(false);
-        }
-      };
-      
-      window.addEventListener("scroll", handleScroll);
-      return () => window.removeEventListener("scroll", handleScroll);
-    }, []);
-    
+  const { advertiser, loading } = useContext(AdvertiserContext);
+
+  const isLoggedIn = !loading && !!advertiser;
+
+  // Close menu
+  const closeMenu = () => {
+    setOpen(false);
+  };
+
+  // Prevent background scrolling when mobile menu is open
+  useEffect(() => {
+    if (open) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  // Change navbar when scrolling
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowNav(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  // Close when clicking outside the navbar/menu
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!open) return;
+
+      if (
+        navbarRef.current &&
+        !navbarRef.current.contains(event.target)
+      ) {
+        closeMenu();
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleClickOutside
+      );
+    };
+  }, [open]);
+
+  // Close when route changes
+  useEffect(() => {
+    closeMenu();
+  }, [location.pathname]);
+
+  const navigation = [
+    {
+      name: "Home",
+      path: "/",
+    },
+    {
+      name: "About Us",
+      path: "/about",
+    },
+    {
+      name: "Platforms",
+      path: "/platforms",
+    },
+    {
+      name: "Advertise with us",
+      path: "/advert",
+    },
+    {
+      name: "Contact",
+      path: "/contact",
+    },
+
+    // Only visible to logged-in advertisers
+    ...(isLoggedIn
+      ? [
+          {
+            name: "Dashboard",
+            path: "/advertiser/dashboard",
+          },
+          {
+            name: "Settings",
+            path: "/advertiser/company",
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
-      {!showNav && (
-    <nav className="flex justify-between items-center navbar shadow-l w-full bg-gray-900 border-b py-3 text-white shadow-lg transition-all duration-300 z-50">
-        <img src={ head } alt="Superior" className="w-[100px]" />
-          <motion.h1 className="text-2xl font-bold font-mono tracking-tight" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.8 }}>
-           SM Int'l
-          </motion.h1>
-          
-      <div className="cursor-pointer relative h-5 w-7 md:hidden" onClick={() => setOpen((prev) => !prev)}>
-          ☰
-      </div>
-      
-      <ul className="list-none flex sm:flex hidden justify-end items-center flex-1 md:flex gap-6 text-white space-x-8 font-medium">
-          <li className="text-gray-300 hover:text-white transition-colors">
-            <Link to="/">Home</Link>
-          </li>
-          <li className="text-gray-300 hover:text-white transition-colors">
-            <Link to="/portfolio">portfolio</Link>
-          </li>
-         {/* <li className="text-gray-300 hover:text-white transition-colors">
-            <Link to="/apps">Apps</Link>
-          </li>*/}
-        </ul>
-
-        {open && (
-          <ul className={`absolute top-18 right-10 w-[150px] bg-gray-900 p-6 text-black flex flex-col gap-8 border-t z-50 transition-all duration-300 ease-in-out`}>
-            <li className="text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform">
-              <Link to="/" onClick={closeMenu}>Home</Link>
-            </li>
-            <li className="text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform">
-              <Link to="/portfolio" onClick={closeMenu}>Portfolio</Link>
-            </li>
-            {/*<li className={`text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform`}>
-              <Link to="/apps" onClick={closeMenu}>Apps</Link>
-            </li>*/}
-          </ul>
-        )}
-    </nav>
-  )}
-
-      {showNav && (
-        <nav className="fixed top-0 left-0 right-0 flex justify-between items-center py-3 px-8 w-full bg-gray-900 text-white shadow-lg transition-all duration-300 z-50">
-          <img src={head} alt="Logo" className="w-[100px]" />
-           <motion.h1 className="text-2xl font-bold font-mono tracking-tight" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.8 }}>
-           SM Int'l
-          </motion.h1>
-      
-      <div className="cursor-pointer relative h-5 w-7 md:hidden" onClick={() => setOpen((prev) => !prev)}>
-          ☰
-      </div>
-      
-          <ul className="flex gap-6 list-none sm:flex hidden justify-end items-center flex-1 md:flex text-white space-x-8 font-medium">
-            <li><Link to="/">Home</Link></li>
-            <li><Link to="/portfolio">Portfolio</Link></li>
-            {/*<li><Link to="/apps">Apps</Link></li>*/}
-          </ul>
-          
-          {open && (
-          <ul className={`absolute top-16 right-10 w-[150px] bg-gray-900 p-6 text-black flex flex-col gap-8 border-t z-50 transition-all duration-300 ease-in-out`}>
-            <li className="text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform duration-300">
-              <Link to="/" onClick={closeMenu}>Home</Link>
-            </li>
-            <li className="text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform duration-300">
-              <Link to="/portfolio"onClick={closeMenu}>Portfolio</Link>
-            </li>
-            {/*<li className="text-gray-300 transition-colors my-4 text-2xl font-semibold transform transition-transform duration-300">
-              <Link to="/apps" onClick={closeMenu}>Apps</Link>
-            </li>*/}
-          </ul>
-        )}
-        </nav>
+      {/* Background overlay */}
+      {open && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 md:hidden"
+          onMouseDown={closeMenu}
+          aria-hidden="true"
+        />
       )}
+
+      {/* Navbar */}
+      <nav
+        ref={navbarRef}
+        className={`
+          ${
+            showNav
+              ? "fixed top-0 left-0 right-0 shadow-xl border-b border-white/10"
+              : "relative"
+          }
+          w-full z-50
+          bg-gray-900/95 backdrop-blur-md
+          text-white
+          transition-all duration-300
+        `}
+      >
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+
+          {/* Brand */}
+          <Link
+            to="/"
+            onClick={closeMenu}
+            className="flex items-center gap-3"
+          >
+            <img
+              src={head}
+              alt="Superior Master Int'l"
+              className="w-[65px] sm:w-[75px] object-contain"
+            />
+
+            <motion.div
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.6 }}
+              className="leading-tight"
+            >
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight">
+                Superior Master
+              </h1>
+
+              <span className="text-xs sm:text-sm text-cyan-400 font-medium">
+                Int'l
+              </span>
+            </motion.div>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <ul className="hidden md:flex items-center gap-8 list-none">
+            {navigation.map((item) => (
+              <li key={item.path}>
+                <Link
+                  to={item.path}
+                  className={`
+                    relative font-medium transition-colors duration-300
+                    ${
+                      location.pathname === item.path
+                        ? "text-cyan-400"
+                        : "text-gray-300 hover:text-white"
+                    }
+                  `}
+                >
+                  {item.name}
+
+                  {location.pathname === item.path && (
+                    <motion.span
+                      layoutId="navbar-active"
+                      className="absolute -bottom-2 left-0 right-0 h-0.5 bg-cyan-400 rounded-full"
+                    />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Mobile Menu Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(!open);
+            }}
+            className="md:hidden flex items-center justify-center w-10 h-10 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 transition"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+          >
+            <span className="text-2xl leading-none">
+              {open ? "×" : "☰"}
+            </span>
+          </button>
+        </div>
+
+        {/* Mobile Navigation */}
+        {open && (
+          <div className="md:hidden absolute top-full left-0 right-0 bg-gray-900 border-t border-white/10 shadow-2xl">
+
+            <ul className="px-6 py-5 space-y-2 list-none">
+              {navigation.map((item) => (
+                <li key={item.path}>
+                  <Link
+                    to={item.path}
+                    onClick={closeMenu}
+                    className={`
+                      flex items-center px-4 py-3 rounded-xl
+                      font-semibold text-lg
+                      transition-all duration-200
+                      ${
+                        location.pathname === item.path
+                          ? "bg-blue-500/10 text-cyan-400"
+                          : "text-gray-300 hover:bg-white/5 hover:text-white"
+                      }
+                    `}
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            {/* Mobile Company Label */}
+            <div className="px-10 pb-6 pt-2">
+              <p className="text-xs text-gray-500 tracking-wider uppercase">
+                Superior Master Int'l
+              </p>
+            </div>
+          </div>
+        )}
+      </nav>
     </>
   );
 }

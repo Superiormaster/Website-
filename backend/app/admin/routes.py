@@ -1,13 +1,12 @@
 from flask import Blueprint, request, jsonify, current_app, make_response, render_template, Response
 from ..extensions import db
 from passlib.hash import pbkdf2_sha256
-from ..models import AdminUser, Project, AppDownload, ContactMessage, AuditLog
+from ..models import AdminUser, ContactMessage
 from sqlalchemy import func
 from datetime import datetime, timedelta
-from ..auth.jwt import generate_jwt, jwt_required_custom, roles_required, get_current_user_id, log_action
+from ..auth.jwt import generate_jwt, jwt_required_custom, roles_required, get_current_user_id
 from functools import wraps
 import pyotp
-from ..utils.upload_utils import upload_image
 from io import StringIO
 
 admin_bp = Blueprint("admin", __name__)
@@ -16,18 +15,43 @@ secret = pyotp.random_base32()
 
 @admin_bp.route("/login", methods=["POST"])
 def login():
-    data = request.json
-    print("Login data received:", data)
-    username = data["username"].strip()
-    user = AdminUser.query.filter_by(username=username, is_deleted=False).first()
-
-    if not user or not pbkdf2_sha256.verify(data["password"], user.password_hash):
-        print("ERROR: User not found")
-        return jsonify({"error": "Invalid credentials"}), 401
-
-    token = generate_jwt(user)
-    print("LOGIN SUCCESS")
-    return jsonify({"token": token, "role": user.role})
+    data = request.get_json(silent=True) or {}
+    
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+    
+    if not username or not password:
+        return jsonify({
+            "success": False,
+            "error": "Username and password are required."
+        }), 400
+    
+    user = AdminUser.query.filter_by(
+        username=username,
+        is_deleted=False
+    ).first()
+    
+    if (
+        not user
+        or not user.password_hash
+        or not pbkdf2_sha256.verify(
+            password,
+            user.password_hash
+        )
+    ):
+        return jsonify({
+            "success": False,
+            "error": "Invalid credentials."
+        }), 401
+    
+    access_token = generate_jwt(user)
+    
+    return jsonify({
+        "success": True,
+        "access_token": access_token,
+        "token": access_token,
+        "role": user.role
+    }), 200
 
 @admin_bp.route("/settings/password", methods=["POST"])
 @jwt_required_custom
@@ -42,8 +66,6 @@ def change_password():
     user.password_hash = pbkdf2_sha256.hash(new_password)
     db.session.commit()
 
-    log_action("Changed password")
-
     return jsonify({"success": True})
 
 @admin_bp.route("/me", methods=["GET"])
@@ -52,228 +74,17 @@ def current_admin():
     user = AdminUser.query.get(get_current_user_id())
     return jsonify(user.to_dict())
 
-@admin_bp.route("/audit-logs", methods=["GET"])
-@jwt_required_custom
-@roles_required("admin")
-def audit_logs():
-    logs = (
-        AuditLog.query
-        .order_by(AuditLog.created_at.desc())
-        .limit(100)
-        .all()
-    )
-
-    return jsonify([log.to_dict() for log in logs])
-
-# -----------------------------
-# CREATE APP ENTRY (protected)
-# -----------------------------
-@admin_bp.route("/apps", methods=["POST"])
-@jwt_required_custom
-def create_app_record():
-    try:
-        name = request.form.get("name")
-        description = request.form.get("description")
-        download_url = request.form.get("download_url")
-        web_url = request.form.get("web_url")
-        image_file = request.files.get("image")
-
-        if not name:
-            return jsonify({"error": "App name is required"}), 400
-
-        image_url = upload_image(
-            image_file,
-            folder="SuperiorNews/projects",
-            resize_max_height=900  # optional, keeps images proportional
-        ) if image_file else None
-
-        app_record = AppDownload(
-            name=name,
-            description=description,
-            image=image_url,
-            download_url=download_url,
-            web_url=web_url
-        )
-
-        db.session.add(app_record)
-        db.session.commit()
-
-        return jsonify(app_record.to_dict()), 201
-
-    except Exception:
-        current_app.logger.exception("Failed to create app record")
-        return jsonify({"error": "Internal server error"}), 500
-
-@admin_bp.route("/apps")
-@jwt_required_custom
-@roles_required("admin")
-def list_apps():
-    apps = AppDownload.query.filter_by().order_by(AppDownload.created_at.desc()).all()
-    return jsonify({
-        "apps": [a.to_dict() for a in apps]
-    }), 200
-
-@admin_bp.route("/apps/<int:id>", methods=["DELETE"])
-@jwt_required_custom
-@roles_required("admin")
-def delete_app(id):
-    app = AppDownload.query.get_or_404(id)
-
-    if app.is_deleted:
-        return jsonify({"error": "Project already deleted"}), 400
-
-    app.is_deleted = True
-    db.session.commit()
-    log_action(f"Soft deleted project {app.id} - {app.name}")
-
-    return jsonify({"success": True, "message": f"App '{app.title}' deleted"})
-
-@admin_bp.route("/apps/<int:id>/restore", methods=["POST"])
-@jwt_required_custom
-@roles_required("admin")
-def restore_app(id):
-    app = AppDownload.query.get_or_404(id)
-
-    if not app.is_deleted:
-        return jsonify({"error": "App is not deleted"}), 400
-
-    app.is_deleted = False
-    db.session.commit()
-    log_action(f"Restored app {app.id} - {app.name}")
-
-    return jsonify({"success": True, "message": f"App '{app.title}' restored successfully"})
-
-@admin_bp.route("/apps/deleted", methods=["GET"])
-@jwt_required_custom
-@roles_required("admin")
-def deleted_apps():
-    apps = AppDownload.query.filter_by(is_deleted=True).all()
-    return jsonify([a.to_dict() for a in apps])
-
-# -----------------------------
-# CREATE NEW PROJECT (protected)
-# -----------------------------
-@admin_bp.route("/projects", methods=["POST"])
-@jwt_required_custom
-def create_project():
-    try:
-        title = request.form.get("title")
-        description = request.form.get("description")
-        live_url = request.form.get("live_url")
-        github_url = request.form.get("github_url")
-        image_file = request.files.get("image")
-
-        if not title:
-            return jsonify({"error": "Title is required"}), 400
-
-        image_url = upload_image(
-            image_file,
-            folder="SuperiorNews/projects",
-            resize_max_height=900  # optional, keeps images proportional
-        ) if image_file else None
-
-        project = Project(
-            title=title,
-            description=description,
-            image=image_url,
-            live_url=live_url,
-            github_url=github_url
-        )
-
-        db.session.add(project)
-        db.session.commit()
-
-        return jsonify(project.to_dict()), 201
-
-    except Exception:
-        current_app.logger.exception("Failed to create project")
-        return jsonify({"error": str(e)}), 500
-
-@admin_bp.route("/projects", methods=["GET"])
-@jwt_required_custom
-@roles_required("admin")
-def list_projects():
-    projects = Project.query.filter_by().order_by(Project.created_at.desc()).all()
-    return jsonify({
-        "projects": [p.to_dict() for p in projects]
-    }), 200
-
-@admin_bp.route("/projects/<int:id>", methods=["DELETE"])
-@jwt_required_custom
-@roles_required("admin")
-def delete_project(id):
-    project = Project.query.get_or_404(id)
-
-    if project.is_deleted:
-        return jsonify({"error": "Project already deleted"}), 400
-
-    project.is_deleted = True
-    db.session.commit()
-    log_action(f"Soft deleted project {project.id} - {project.title}")
-
-    return jsonify({"success": True, "message": f"Project '{project.title}' deleted"})
-
-@admin_bp.route("/projects/<int:id>/restore", methods=["POST"])
-@jwt_required_custom
-@roles_required("admin")
-def restore_project(id):
-    project = Project.query.get_or_404(id)
-
-    if not project.is_deleted:
-        return jsonify({"error": "Project is not deleted"}), 400
-
-    project.is_deleted = False
-    db.session.commit()
-    log_action(f"Restored project {project.id} - {project.title}")
-
-    return jsonify({"success": True, "message": f"Project '{project.title}' restored successfully"})
-
-@admin_bp.route("/projects/deleted", methods=["GET"])
-@jwt_required_custom
-@roles_required("admin")
-def deleted_projects():
-    projects = Project.query.filter_by(is_deleted=True).all()
-    return jsonify([p.to_dict() for p in projects])
-
-@admin_bp.route("/projects/<int:id>/force", methods=["DELETE"])
-@jwt_required_custom
-@roles_required("admin")
-def force_delete_project(id):
-    project = Project.query.get_or_404(id)
-    db.session.delete(project)
-    db.session.commit()
-    return {"message": "Project permanently deleted"}
-
-@admin_bp.route("/apps/<int:id>/force", methods=["DELETE"])
-@jwt_required_custom
-@roles_required("admin")
-def force_delete_app(id):
-    app = AppDownload.query.get_or_404(id)
-    db.session.delete(app)
-    db.session.commit()
-    return {"message": "App permanently deleted"}
-
 @admin_bp.route("/dashboard", methods=["GET"])
 @jwt_required_custom
 @roles_required("admin")
 def dashboard_stats():
-    total_projects = Project.query.count()
-    total_apps = AppDownload.query.count()
-    total_messages = ContactMessage.query.count()
+    from app.models import (
+        AdvertisingRequest,
+        AdvertisingCampaign,
+        AdminUser,
+    )
 
-    recent_projects = (
-        Project.query
-        .order_by(Project.id.desc())
-        .limit(5)
-        .all()
-    )
-    
-    recent_apps = (
-      AppDownload.query
-      .order_by(AppDownload.id.desc())
-      .limit(5)
-      .all()
-    )
+    total_messages = ContactMessage.query.count()
 
     recent_messages = (
         ContactMessage.query
@@ -281,45 +92,135 @@ def dashboard_stats():
         .limit(5)
         .all()
     )
-    
+
+    # Contact message analytics
     messages = (
         db.session.query(
             func.date(ContactMessage.created_at),
-            func.count(ContactMessage.id)
+            func.count(ContactMessage.id),
         )
         .group_by(func.date(ContactMessage.created_at))
         .all()
     )
 
+    # Advertising request statistics
+    total_advertising_requests = (
+        AdvertisingRequest.query.count()
+    )
+
+    pending_requests = (
+        AdvertisingRequest.query
+        .filter_by(status="payment_pending")
+        .count()
+    )
+
+    paid_requests = (
+        AdvertisingRequest.query
+        .filter_by(status="paid")
+        .count()
+    )
+
+    rejected_requests = (
+        AdvertisingRequest.query
+        .filter_by(status="rejected")
+        .count()
+    )
+
+    # Campaign statistics
+    total_campaigns = (
+        AdvertisingCampaign.query.count()
+    )
+
+    active_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="active")
+        .count()
+    )
+
+    scheduled_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="scheduled")
+        .count()
+    )
+
+    paused_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="paused")
+        .count()
+    )
+
+    completed_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="completed")
+        .count()
+    )
+
+    draft_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="draft")
+        .count()
+    )
+
+    cancelled_campaigns = (
+        AdvertisingCampaign.query
+        .filter_by(status="cancelled")
+        .count()
+    )
+
     return jsonify({
+        "success": True,
+
         "counts": {
-            "projects": total_projects,
-            "apps": total_apps,
-            "messages": total_messages
+            "messages": total_messages,
+
+            "advertising_requests":
+                total_advertising_requests,
+
+            "pending_requests":
+                pending_requests,
+
+            "paid_requests":
+                paid_requests,
+
+            "rejected_requests":
+                rejected_requests,
+
+            "campaigns": total_campaigns,
+
+            "active_campaigns":
+                active_campaigns,
+
+            "scheduled_campaigns":
+                scheduled_campaigns,
+
+            "paused_campaigns":
+                paused_campaigns,
+
+            "completed_campaigns":
+                completed_campaigns,
+
+            "draft_campaigns":
+                draft_campaigns,
+
+            "cancelled_campaigns":
+                cancelled_campaigns,
         },
-        "recent_projects": [p.to_dict() for p in recent_projects],
-        "recent_apps": [a.to_dict() for a in recent_apps],
-        "recent_messages": [m.to_dict() for m in recent_messages],
+
+        "recent_messages": [
+            message.to_dict()
+            for message in recent_messages
+        ],
 
         "analytics": {
             "messages": [
-                {"date": str(d), "count": c} for d, c in messages
+                {
+                    "date": str(day),
+                    "count": count,
+                }
+                for day, count in messages
             ]
         },
-    })
-
-@admin_bp.route("/export/messages/pdf")
-@roles_required("admin")
-def export_messages_pdf():
-    messages = ContactMessage.query.all()
-    html = render_template("messages_pdf.html", messages=messages)
-
-    pdf = HTML(string=html).write_pdf()
-
-    response = make_response(pdf)
-    response.headers["Content-Type"] = "application/pdf"
-    response.headers["Content-Disposition"] = "attachment; filename=messages.pdf"
-    return response
+    }), 200
 
 @admin_bp.route("/analytics/messages", methods=["GET"])
 @jwt_required_custom
@@ -363,8 +264,6 @@ def logout_all():
 
     user.token_version += 1
     db.session.commit()
-
-    log_action("Logged out all sessions")
 
     return jsonify({
         "success": True,

@@ -6,7 +6,7 @@ from flask_jwt_extended import (
     verify_jwt_in_request
 )
 from ..extensions import db
-from ..models import AdminUser, AuditLog
+from ..models import AdminUser
 
 def roles_required(*roles):
     """
@@ -28,25 +28,6 @@ def roles_required(*roles):
         return wrapper
     return decorator
 
-def log_action(action, user_id=None):
-    """
-    Log an action to the AuditLog table.
-    If user_id is not provided, attempt to get from JWT.
-    """
-    if user_id is None:
-        user_id = get_jwt_identity()
-    log = AuditLog(
-        user_id=user_id,
-        action=action,
-        ip_address=request.remote_addr
-    )
-    try:
-        db.session.add(log)
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        print("Failed to log action:", e)
-
 def generate_jwt(user, expires_delta=None):
     """
     Generate a JWT token for a given identity (e.g., admin user id)
@@ -61,26 +42,61 @@ def generate_jwt(user, expires_delta=None):
 
 def jwt_required_custom(func):
     """
-    Custom decorator to protect routes with JWT.
-    Works like @jwt_required() but returns consistent JSON on failure.
+    Authenticate the admin JWT, validate its token version,
+    and attach the authenticated admin to Flask's request context.
     """
     @wraps(func)
     def wrapper(*args, **kwargs):
         try:
             verify_jwt_in_request()
-        except Exception as e:
-            return jsonify({"error": "Unauthorized", "message": str(e)}), 401
-        claims = get_jwt()
-        user_id = get_jwt_identity()
 
-        user = AdminUser.query.get(user_id)
-        if not user:
-            return {"msg": "User not found"}, 401
+            claims = get_jwt()
+            user_id = get_jwt_identity()
 
-        # 🔥 TOKEN VERSION CHECK
-        if claims.get("token_version") != user.token_version:
-            return {"msg": "Session expired. Please login again."}, 401
-        return func(*args, **kwargs)
+            if not user_id:
+                return jsonify({
+                    "success": False,
+                    "error": "Unauthorized",
+                }), 401
+
+            user = db.session.get(
+                AdminUser,
+                user_id,
+            )
+
+            if not user:
+                return jsonify({
+                    "success": False,
+                    "error": "Admin account not found.",
+                }), 401
+
+            if (
+                claims.get("token_version")
+                != user.token_version
+            ):
+                return jsonify({
+                    "success": False,
+                    "error": "Session expired. Please log in again.",
+                }), 401
+
+            # Make the authenticated admin available to
+            # protected route handlers.
+            request.admin_user = user
+
+            return func(*args, **kwargs)
+
+        except Exception as exc:
+            from flask_jwt_extended.exceptions import JWTExtendedException
+
+            if isinstance(exc, JWTExtendedException):
+                return jsonify({
+                    "success": False,
+                    "error": "Unauthorized",
+                    "message": str(exc),
+                }), 401
+
+            raise
+
     return wrapper
 
 

@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /advertiser/
+Disallow: /advertise/
+Disallow: /advert
+Disallow: /advertising/boost
+
+Sitemap: https://superiormasterintl.tribe-app.app/sitemap.xml

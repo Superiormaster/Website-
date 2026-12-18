@@ -89,6 +89,10 @@ export default function Navbar({ open, setOpen }) {
       path: "/platforms",
     },
     {
+      name: "Advertise with us",
+      path: "/advert",
+    },
+    {
       name: "Contact",
       path: "/contact",
     },
@@ -107,10 +111,6 @@ export default function Navbar({ open, setOpen }) {
         ]
       : []),
   ];
- {/* {
-      name: "Advertise with us",
-      path: "/advert",
-    },*/}
 
   return (
     <>

@@ -1,0 +1,32 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+backend/database.db
+backend/instance/database.db
+backend/instance/database.db
+backend/test_backend.py
+
+# Python
+__pycache__/
+*.pyc
+env/
+venv/
+
+# Django
+db.sqlite3
+
+# Node
+node_modules/
+.next/
+out/
+
+# Env files
+.env
+*.rdb
+
+# Misc
+.DS_Store

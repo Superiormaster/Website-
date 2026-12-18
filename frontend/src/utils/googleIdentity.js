@@ -1,7 +1,7 @@
 let googleScriptPromise = null;
 
 export function loadGoogleIdentity() {
-  if (window.google?.accounts?.id) {
+  if (window.google?.accounts?.oauth2) {
     return Promise.resolve(window.google);
   }
 
@@ -10,51 +10,42 @@ export function loadGoogleIdentity() {
   }
 
   googleScriptPromise = new Promise((resolve, reject) => {
-    const existingScript = document.querySelector(
+    let script = document.querySelector(
       'script[src="https://accounts.google.com/gsi/client"]'
     );
 
-    if (existingScript) {
-      existingScript.addEventListener("load", () => {
-        if (window.google?.accounts?.id) {
-          resolve(window.google);
-        } else {
-          reject(
-            new Error("Google Identity Services failed to initialize.")
-          );
-        }
-      });
-
-      existingScript.addEventListener("error", () => {
-        reject(
-          new Error("Google Identity Services failed to load.")
-        );
-      });
-
-      return;
-    }
-
-    const script = document.createElement("script");
-
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-
-    script.onload = () => {
-      if (window.google?.accounts?.id) {
+    const handleLoad = () => {
+      if (window.google?.accounts?.oauth2) {
         resolve(window.google);
       } else {
+        googleScriptPromise = null;
         reject(
           new Error("Google Identity Services failed to initialize.")
         );
       }
     };
 
-    script.onerror = () => {
+    const handleError = () => {
+      googleScriptPromise = null;
       reject(
         new Error("Google Identity Services failed to load.")
       );
     };
+
+    if (script) {
+      script.addEventListener("load", handleLoad, { once: true });
+      script.addEventListener("error", handleError, { once: true });
+      return;
+    }
+
+    script = document.createElement("script");
+
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+
+    script.onload = handleLoad;
+    script.onerror = handleError;
 
     document.head.appendChild(script);
   });

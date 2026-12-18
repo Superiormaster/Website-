@@ -4,6 +4,10 @@ from datetime import datetime, timedelta
 import secrets
 import re
 import uuid
+import json
+import urllib.parse
+import urllib.request
+import urllib.error
 
 from urllib.parse import urlsplit
 
@@ -543,47 +547,72 @@ def reset_password():
 )
 def google_login():
 
-    data = request.get_json(
-        silent=True
-    ) or {}
+    data = request.get_json(silent=True) or {}
 
-    credential = (
-        data.get("credential")
-        or ""
-    ).strip()
+    code = (data.get("code") or "").strip()
 
-    if not credential:
+    if not code:
         return jsonify({
-            "error": "Google credential is required.",
+            "error": "Google authorization code is required.",
         }), 400
 
-    client_id = current_app.config.get(
-        "GOOGLE_CLIENT_ID"
-    )
+    client_id = current_app.config.get("GOOGLE_CLIENT_ID")
+    client_secret = current_app.config.get("GOOGLE_CLIENT_SECRET")
 
-    if not client_id:
+    if not client_id or not client_secret:
         current_app.logger.error(
-            "GOOGLE_CLIENT_ID is not configured."
+            "Google OAuth client credentials are not configured."
         )
 
         return jsonify({
             "error": "Google login is not configured.",
         }), 500
 
+    # Exchange authorization code for Google tokens.
+    token_data = urllib.parse.urlencode({
+        "code": code,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": "postmessage",
+        "grant_type": "authorization_code",
+    }).encode("utf-8")
+
+    token_request = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=token_data,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
+
     try:
+        with urllib.request.urlopen(
+            token_request,
+            timeout=15,
+        ) as response:
+            google_tokens = json.loads(
+                response.read().decode("utf-8")
+            )
+
+        google_id_token = google_tokens.get("id_token")
+
+        if not google_id_token:
+            raise ValueError("Google did not return an ID token.")
+
         google_user = id_token.verify_oauth2_token(
-            credential,
+            google_id_token,
             google_requests.Request(),
             client_id,
         )
 
     except Exception:
         current_app.logger.exception(
-            "Google token verification failed."
+            "Google authorization-code exchange failed."
         )
 
         return jsonify({
-            "error": "Invalid Google sign-in.",
+            "error": "Google sign-in could not be verified.",
         }), 401
 
     google_id = google_user.get("sub")

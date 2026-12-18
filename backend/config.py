@@ -70,6 +70,7 @@ class Config:
 
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=2)
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+    GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "SQLALCHEMY_DATABASE_URI",

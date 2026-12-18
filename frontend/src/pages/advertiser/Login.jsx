@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -52,10 +52,12 @@ export default function Login() {
   const [error, setError] =
     useState("");
 
-  const googleInitialized =
-    useRef(false);
-
-
+  useEffect(() => {
+    loadGoogleIdentity().catch((error) => {
+      console.error("Google Identity loading failed:", error);
+    });
+  }, []);
+  
   const handleChange = (event) => {
     setForm((current) => ({
       ...current,
@@ -158,203 +160,142 @@ export default function Login() {
   };
 
 
-  const handleGoogleLogin =
-    async () => {
-      try {
-        setError("");
-        setGoogleLoading(true);
-
-        const clientId =
-          import.meta.env
-            .VITE_GOOGLE_CLIENT_ID;
-
-        if (!clientId) {
-          throw new Error(
-            "Google sign-in is not configured."
-          );
-        }
-
-        console.log("Google Client ID:", clientId);
-
-        console.log(
-          "Current application origin:",
-          window.location.origin
-        );
-
-        const google =
-          await loadGoogleIdentity();
-
-        if (
-          !google?.accounts?.id
-        ) {
-          throw new Error(
-            "Google sign-in could not be loaded."
-          );
-        }
-
-        google.accounts.id.initialize({
+  const handleGoogleLogin = () => {
+    setError("");
+  
+    const clientId =
+      import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  
+    if (!clientId) {
+      setError("Google sign-in is not configured.");
+      return;
+    }
+  
+    const google = window.google;
+  
+    if (!google?.accounts?.oauth2) {
+      setError(
+        "Google sign-in is still loading. Please try again."
+      );
+      return;
+    }
+  
+    try {
+      setGoogleLoading(true);
+  
+      const codeClient =
+        google.accounts.oauth2.initCodeClient({
           client_id: clientId,
-
-          callback:
-            async (
-              googleResponse
-            ) => {
-              if (
-                !googleResponse?.credential
-              ) {
-                setGoogleLoading(false);
-
-                setError(
-                  "Google sign-in was not completed."
-                );
-
-                return;
-              }
-
-              try {
-                const result =
-                  await advertiserApi.post(
-                    "/api/advertising/auth/google",
-                    {
-                      credential:
-                        googleResponse.credential,
-                    }
-                  );
-
-                console.log(
-                  "GOOGLE LOGIN RESPONSE:",
-                  result.data
-                );
-
-                const accessToken =
-                  result.data?.access_token;
-
-                const refreshToken =
-                  result.data?.refresh_token;
-
-                if (
-                  !accessToken ||
-                  !refreshToken
-                ) {
-                  throw new Error(
-                    "Google login succeeded but authentication tokens were not returned."
-                  );
-                }
-
-                setAdvertiserTokens(
-                  accessToken,
-                  refreshToken
-                );
-
-                const advertiser =
-                  await refreshAdvertiser();
-
-                if (!advertiser) {
-                  throw new Error(
-                    "Google login succeeded, but the advertiser session could not be loaded."
-                  );
-                }
-
-                navigate(
-                  "/advertiser/dashboard",
+  
+          scope: "openid email profile",
+  
+          ux_mode: "popup",
+  
+          callback: async (response) => {
+            if (response.error || !response.code) {
+              setGoogleLoading(false);
+  
+              setError(
+                response.error_description ||
+                "Google sign-in was not completed."
+              );
+  
+              return;
+            }
+  
+            try {
+              const result =
+                await advertiserApi.post(
+                  "/api/advertising/auth/google",
                   {
-                    replace: true,
+                    code: response.code,
                   }
                 );
-
-              } catch (error) {
-                console.error(
-                  "Google advertiser login failed:",
-                  error
+  
+              const accessToken =
+                result.data?.access_token;
+  
+              const refreshToken =
+                result.data?.refresh_token;
+  
+              if (!accessToken || !refreshToken) {
+                throw new Error(
+                  "Google login succeeded but authentication tokens were not returned."
                 );
-
-                setError(
-                  error.response?.data?.error ||
-                  error.response?.data?.message ||
-                  error.message ||
-                  "Unable to sign in with Google."
-                );
-
-                setGoogleLoading(false);
               }
-            },
-
-          cancel_on_tap_outside: true,
-        });
-
-
-        /*
-         * Prevent duplicate initialization
-         * in the same component lifecycle.
-         */
-        googleInitialized.current =
-          true;
-
-
-       /* google.accounts.id.prompt((notification) => {
-
-          if (notification.isNotDisplayed()) {
-        
-            console.error(
-              "Google One Tap not displayed:",
-              notification.getNotDisplayedReason()
-            );
-        
-            setGoogleLoading(false);
-        
-            setError(
-              `Google sign-in unavailable: ${
-                notification.getNotDisplayedReason()
-              }`
-            );
-        
-          } else if (notification.isSkippedMoment()) {
-        
-            console.warn(
-              "Google One Tap skipped:",
-              notification.getSkippedReason()
-            );
-        
-            setGoogleLoading(false);
-        
-          } else if (notification.isDismissedMoment()) {
-        
-            console.log(
-              "Google One Tap dismissed:",
-              notification.getDismissedReason()
-            );
-        
-            setGoogleLoading(false);
-        
-          }
-        
-        });*/
-        
-        google.accounts.id.renderButton(
-            document.getElementById("google-signin-button"),
-            {
-                theme: "outline",
-                size: "large",
-                shape: "rectangular",
-                text: "continue_with",
-                width: 350,
+  
+              setAdvertiserTokens(
+                accessToken,
+                refreshToken
+              );
+  
+              const advertiser =
+                await refreshAdvertiser();
+  
+              if (!advertiser) {
+                throw new Error(
+                  "Google login succeeded, but the advertiser session could not be loaded."
+                );
+              }
+  
+              navigate(
+                "/advertiser/dashboard",
+                {
+                  replace: true,
+                }
+              );
+  
+            } catch (error) {
+              console.error(
+                "Google advertiser login failed:",
+                error
+              );
+  
+              setError(
+                error.response?.data?.error ||
+                error.response?.data?.message ||
+                error.message ||
+                "Unable to sign in with Google."
+              );
+  
+            } finally {
+              setGoogleLoading(false);
             }
-        );
-
-      } catch (error) {
-        console.error(
-          "Google sign-in failed:",
-          error
-        );
-
-        setGoogleLoading(false);
-
-        setError(
-          error.message ||
-          "Unable to start Google sign-in."
-        );
-      }
-    };
+          },
+  
+          error_callback: (error) => {
+            console.error(
+              "Google popup error:",
+              error
+            );
+  
+            setGoogleLoading(false);
+  
+            setError(
+              error.type === "popup_closed"
+                ? "Google sign-in was cancelled."
+                : "Unable to open Google sign-in. Please try again."
+            );
+          },
+        });
+  
+      // Must be called directly from the user's click.
+      codeClient.requestCode();
+  
+    } catch (error) {
+      console.error(
+        "Google sign-in failed:",
+        error
+      );
+  
+      setGoogleLoading(false);
+  
+      setError(
+        error.message ||
+        "Unable to start Google sign-in."
+      );
+    }
+  };
 
 
   return (
@@ -392,11 +333,6 @@ export default function Login() {
               </div>
             )}
 
-
-            <div
-              id="google-signin-button"
-              className="flex justify-center"
-            />
             <button
               type="button"
               onClick={handleGoogleLogin}

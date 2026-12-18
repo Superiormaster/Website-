@@ -8,6 +8,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import Guidelines from "./components/section/Guidelines";
 import TribeSafety from "./components/section/TribeSafety";
 import DeleteAccount from "./components/section/DeleteAccount";
+import SEO from "./components/SEO";
 
 import { AdvertiserProvider } from "./context/AdvertiserContext";
 import AdvertiserProtectedRoute from "./routes/AdvertiserProtectedRoute";
@@ -62,6 +63,7 @@ function PublicApp() {
 
   return (
     <AdvertiserProvider>
+      <SEO />
       <ScrollToTop />
 
       <div className="min-h-screen w-full overflow-hidden bg-gray-900 text-gray-100">

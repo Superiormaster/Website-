@@ -8,7 +8,7 @@ import {
 } from "../utils/advertiserAuth";
 
 const API_BASE_URL =
-  import.meta.env.API_URL;
+  import.meta.env.VITE_API_URL;
 
 const advertiserApi = axios.create({
   baseURL: API_BASE_URL,

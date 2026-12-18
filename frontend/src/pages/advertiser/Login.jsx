@@ -166,7 +166,7 @@ export default function Login() {
 
         const clientId =
           import.meta.env
-            .GOOGLE_CLIENT_ID;
+            .VITE_GOOGLE_CLIENT_ID;
 
         if (!clientId) {
           throw new Error(

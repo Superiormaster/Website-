@@ -8,8 +8,7 @@ import {
 } from "../utils/advertiserAuth";
 
 const API_BASE_URL =
-  import.meta.env.API_URL ||
-  "http://127.0.0.1:5000";
+  import.meta.env.API_URL;
 
 const advertiserApi = axios.create({
   baseURL: API_BASE_URL,

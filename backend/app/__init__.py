@@ -53,20 +53,29 @@ def create_app(config_object=Config):
     app.logger.addHandler(handler)
     app.logger.setLevel(logging.INFO)
 
-    frontend_url = os.getenv("FRONTEND_URL")
-    if not frontend_url:
-        raise RuntimeError("FRONTEND_URL is not set in environment!")
+    frontend_urls = app.config.get("FRONTEND_URLS", [])
+
+    if not frontend_urls:
+        raise RuntimeError("FRONTEND_URLS is not configured!")
     
     CORS(
         app,
-        resources={r"/api/*": {"origins": frontend_url}},
+        resources={
+            r"/api/*": {
+                "origins": frontend_urls
+            }
+        },
         supports_credentials=True
     )
 
     db.init_app(app)
     jwt.init_app(app)
     cache.init_app(app)
-    socketio.init_app(app, async_mode="threading", cors_allowed_origins=frontend_url)
+    socketio.init_app(
+        app,
+        async_mode="threading",
+        cors_allowed_origins=frontend_urls
+    )
     migrate = Migrate(app, db)
 
     @app.context_processor

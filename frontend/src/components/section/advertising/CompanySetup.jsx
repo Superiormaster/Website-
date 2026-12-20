@@ -1,6 +1,7 @@
 // src/components/section/advertising/CompanySetup.jsx
 
 import { useEffect, useState } from "react";
+import { useAdvertiser } from "../../../context/AdvertiserContext";
 import {
   ArrowRight,
   Building2,
@@ -61,6 +62,7 @@ function normalizeProfileUrl(value) {
 
 export default function CompanySetup() {
   const navigate = useNavigate();
+  const { setAdvertiser } = useAdvertiser();
 
   const [form, setForm] = useState({
     company_name: "",
@@ -173,9 +175,24 @@ export default function CompanySetup() {
       console.log("[COMPANY SETUP] PATCH response:", response.data);
   
       if (response.data?.success === true) {
+        const updatedUser = response.data?.user;
+      
+        if (updatedUser) {
+          // Update global advertiser state before navigation.
+          setAdvertiser(updatedUser);
+        } else {
+          // Fallback: retrieve the latest profile.
+          const refreshedUser = await advertiserApi.get(
+            "/api/advertising/auth/me"
+          );
+      
+          setAdvertiser(refreshedUser.data?.user || null);
+        }
+      
         navigate("/advertiser/dashboard", {
           replace: true,
         });
+      
         return;
       }
   

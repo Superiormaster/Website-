@@ -268,15 +268,15 @@ export default function CampaignCreate({
     if (!requestId) {
       throw new Error("Campaign request ID is missing.");
     }
-
+    
     setSaving(true);
     setError("");
-
+    
     try {
       const endpoint = isAdmin
-        ? `/api/advertising/admin/requests/${requestId}/campaign`
-        : `/api/advertising/requests/${requestId}/campaign`;
-  
+      ? `/api/advertising/admin/requests/${requestId}/campaign`
+      : `/api/advertising/requests/${requestId}/campaign`;
+      
       const response = await apiClient.patch(
         endpoint,
         {
@@ -284,45 +284,55 @@ export default function CampaignCreate({
           ...values,
         }
       );
-
+      
       const data = response.data;
-
+      
       if (!data.success) {
         throw new Error(
           data.message || "Unable to save campaign."
         );
       }
-
+      
+      // Preserve locally returned data while refreshing.
       if (data.campaign) {
         setCampaign(data.campaign);
       }
-
+      
       if (Array.isArray(data.targets)) {
         setTargets(data.targets);
       } else if (Array.isArray(values.targets)) {
         setTargets(values.targets);
       }
-
+      
       if (data.resume) {
-        setStep(data.resume.step || stepNumber);
-
         setCompletedSteps(
           data.resume.completed_steps || []
         );
       }
-
-      return data;
+      
+      const refreshedData = await fetchCampaign(
+        requestId,
+        {
+          preserveStep: true,
+          targetStep: stepNumber,
+        }
+      );
+      
+      return refreshedData;
+    
     } catch (err) {
       console.error(err);
-
+      
       const message =
         err?.response?.data?.message ||
+        err?.response?.data?.error ||
         err?.message ||
         "Unable to save campaign.";
-
+      
       setError(message);
-
+      
       throw err;
+    
     } finally {
       setSaving(false);
     }

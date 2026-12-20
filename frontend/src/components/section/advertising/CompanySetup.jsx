@@ -137,6 +137,8 @@ export default function CompanySetup() {
       return;
     }
   
+    if (saving) return;
+  
     setError("");
   
     if (!form.company_name.trim()) {
@@ -157,7 +159,7 @@ export default function CompanySetup() {
     try {
       setSaving(true);
   
-      await advertiserApi.patch(
+      const response = await advertiserApi.patch(
         "/api/advertising/auth/company",
         {
           company_name: form.company_name.trim(),
@@ -165,15 +167,31 @@ export default function CompanySetup() {
           phone: form.phone.trim(),
           currency: form.currency,
           profile_url: normalizeProfileUrl(form.profile_url),
-        },
+        }
       );
   
-      navigate("/advertiser/dashboard");
+      console.log("[COMPANY SETUP] PATCH response:", response.data);
+  
+      if (response.data?.success === true) {
+        navigate("/advertiser/dashboard", {
+          replace: true,
+        });
+        return;
+      }
+  
+      setError(
+        response.data?.error ||
+        response.data?.message ||
+        "Your company information was not saved successfully."
+      );
+  
     } catch (error) {
+      console.error("[COMPANY SETUP] Save failed:", error);
+  
       setError(
         error.response?.data?.error ||
-          error.response?.data?.message ||
-          "Unable to save your company information."
+        error.response?.data?.message ||
+        "Unable to save your company information."
       );
     } finally {
       setSaving(false);
@@ -445,7 +463,6 @@ export default function CompanySetup() {
           <button
             type="submit"
             disabled={saving || uploading}
-            onClick={handleSubmit}
             className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 font-bold transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (

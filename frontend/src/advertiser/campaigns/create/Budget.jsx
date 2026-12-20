@@ -14,6 +14,13 @@ export default function Budget({
   );
 
   const [error, setError] = useState("");
+  const [pricing, setPricing] = useState(
+    campaign?.pricing || null
+  );
+  
+  const [minimumBudget, setMinimumBudget] = useState(
+    campaign?.minimum_budget || null
+  );
 
   const [impressionLimit, setImpressionLimit] =
     useState(
@@ -44,36 +51,47 @@ export default function Budget({
 
   useEffect(() => {
     if (!campaign) return;
-
+  
     setBudget(
       campaign.budget_display ??
       campaign.budget ??
       ""
     );
-
+  
     setImpressionLimit(
       campaign.impression_limit ?? ""
     );
-
+  
     setClickLimit(
       campaign.click_limit ?? ""
     );
-
+  
     setStartDate(
       campaign.start_date
         ? campaign.start_date.slice(0, 10)
         : ""
     );
-
+  
     setEndDate(
       campaign.end_date
         ? campaign.end_date.slice(0, 10)
         : ""
     );
-  }, [campaign]);
-
-  const pricing = campaign?.pricing;
-
+  
+    // Refresh pricing after campaign updates
+    setPricing(campaign.pricing || null);
+  
+    // Refresh minimum budget after campaign updates
+    setMinimumBudget(
+      campaign.minimum_budget || null
+    );
+  
+  }, [
+    campaign,
+    campaign?.pricing,
+    campaign?.minimum_budget,
+  ]);
+  
   const placementCost =
     pricing?.total != null
       ? Number(pricing.total)
@@ -84,8 +102,6 @@ export default function Budget({
 
   const conversionFallback =
     pricing?.conversion_fallback === true;
-
-  const minimumBudget = campaign?.minimum_budget;
 
   const minimumAmount =
     minimumBudget?.amount != null

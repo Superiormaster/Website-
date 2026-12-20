@@ -17,6 +17,7 @@ class Config:
     BREVO_API_KEY = os.getenv("BREVO_API_KEY")
 
     FLW_SECRET_KEY = os.getenv("FLW_SECRET_KEY")
+    FLW_SECRET_HASH = os.getenv("FLW_SECRET_HASH")
 
     AD_PAYMENT_REDIRECT_URL = os.getenv(
         "AD_PAYMENT_REDIRECT_URL",

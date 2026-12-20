@@ -1,12 +1,13 @@
 import axios from "axios";
 import { getToken } from "../utils/auth";
+import { installAxiosRetry } from "../utils/network/axiosRetry";
+import { NETWORK_TIMEOUT_MS } from "../utils/network/retryPolicy";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL;
+const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: NETWORK_TIMEOUT_MS,
 });
 
 /* =========================================================
@@ -20,18 +21,9 @@ const logRequest = (config) => {
   );
 
   console.log("Method:", (config.method || "GET").toUpperCase());
-
-  console.log(
-    "URL:",
-    `${config.baseURL || ""}${config.url || ""}`
-  );
-
+  console.log("URL:", `${config.baseURL || ""}${config.url || ""}`);
   console.log("Params:", config.params ?? null);
-
   console.log("Request Body:", config.data ?? null);
-
-  console.log("Headers:", config.headers ?? null);
-
   console.groupEnd();
 };
 
@@ -46,27 +38,13 @@ const logResponse = (response) => {
   );
 
   console.log("Status:", response.status);
-
-  console.log("Status Text:", response.statusText);
-
-  console.log(
-    "URL:",
-    `${response.config.baseURL || ""}${response.config.url || ""}`
-  );
-
-  console.log("Request Body:", response.config.data ?? null);
-
+  console.log("URL:", `${response.config.baseURL || ""}${response.config.url || ""}`);
   console.log("Response Data:", response.data);
-
-  console.log("Response Headers:", response.headers);
-
-  console.log("Full Axios Response:", response);
-
   console.groupEnd();
 };
 
 /* =========================================================
-   ERROR RESPONSE LOGGER
+   ERROR LOGGER
 ========================================================= */
 
 const logError = (error) => {
@@ -78,40 +56,18 @@ const logError = (error) => {
   );
 
   console.log("Error Message:", error.message);
-
-  console.log(
-    "Method:",
-    (config?.method || "GET").toUpperCase()
-  );
-
-  console.log(
-    "URL:",
-    `${config?.baseURL || ""}${config?.url || ""}`
-  );
-
-  console.log("Request Params:", config?.params ?? null);
-
-  console.log("Request Body:", config?.data ?? null);
-
-  console.log("Request Headers:", config?.headers ?? null);
-
+  console.log("Method:", (config?.method || "GET").toUpperCase());
+  console.log("URL:", `${config?.baseURL || ""}${config?.url || ""}`);
   console.log("HTTP Status:", error.response?.status ?? null);
-
-  console.log("Status Text:", error.response?.statusText ?? null);
-
-  console.log("Backend Error Response:", error.response?.data ?? null);
-
-  console.log("Response Headers:", error.response?.headers ?? null);
-
-  console.log("Request Object:", error.request ?? null);
-
-  console.log("Full Axios Error:", error);
+  console.log("Backend Error:", error.response?.data ?? null);
+  console.log("Full Error:", error);
 
   console.groupEnd();
 };
 
 /* =========================================================
    REQUEST INTERCEPTOR
+   PRESERVES NORMAL USER AUTHENTICATION
 ========================================================= */
 
 api.interceptors.request.use(
@@ -128,33 +84,31 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error(
-      "%c[API] Request interceptor error",
-      "color: #dc2626; font-weight: bold;",
-      error
-    );
-
+    console.error("[API] Request interceptor error:", error);
     return Promise.reject(error);
   }
 );
 
 /* =========================================================
-   RESPONSE INTERCEPTOR
+   RESPONSE LOGGER
 ========================================================= */
 
 api.interceptors.response.use(
   (response) => {
-    // Logs every successful HTTP response.
     logResponse(response);
-
     return response;
   },
   (error) => {
-    // Logs backend errors, network failures, and timeouts.
     logError(error);
-
     return Promise.reject(error);
   }
 );
+
+/* =========================================================
+   AUTOMATIC NETWORK RETRIES
+   GET / HEAD ONLY
+========================================================= */
+
+installAxiosRetry(api);
 
 export default api;

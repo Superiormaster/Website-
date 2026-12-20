@@ -99,6 +99,19 @@ export default function Basics({
     setHtmlCode(
       campaign?.html_code || ""
     );
+
+    setPlatformScope(
+      campaign?.platform_scope ||
+        campaign?.platform ||
+        campaign?.targets?.[0]?.platform ||
+        request?.platform_scope ||
+        request?.platform ||
+        (
+          initialParams.get("platform") === "both"
+            ? "both"
+            : initialParams.get("platform") || ""
+        )
+    );
   
     setError("");
   

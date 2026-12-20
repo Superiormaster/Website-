@@ -10,7 +10,10 @@ from app.models import (
     AdvertisingPayment,
     CampaignMedia,
 )
-from decimal import Decimal
+from app.advertising.services.payment import (
+    verify_flutterwave_transaction_by_reference,
+)
+from decimal import Decimal, InvalidOperation
 from app.advertising.services.ad_cache import (
     invalidate_campaign_cache,
 )
@@ -214,36 +217,131 @@ def validate_network_campaign(campaign):
 
 def validate_successful_payment(ad_request, campaign):
     """
-    Require a positive successful payment linked to this request.
+    Independently verify an advertiser's payment with Flutterwave.
 
-    Adapt the amount/currency checks if your payment model stores
-    its canonical transaction amount in a different field.
+    This also recovers transfers that Flutterwave received but
+    the frontend did not successfully confirm.
+
+    Step 6 is completed only after provider verification.
     """
-    payments = AdvertisingPayment.query.filter_by(
-        request_id=ad_request.id,
-    ).all()
+
+    payments = (
+        AdvertisingPayment.query
+        .filter_by(
+            request_id=ad_request.id,
+            campaign_id=campaign.id,
+            provider="flutterwave",
+        )
+        .order_by(
+            AdvertisingPayment.created_at.desc()
+        )
+        .all()
+    )
 
     for payment in payments:
-        status = (
-            getattr(payment, "status", "") or ""
-        ).strip().lower()
 
-        if status not in SUCCESSFUL_PAYMENT_STATUSES:
+        if payment.status in {
+            "failed",
+            "cancelled",
+            "refunded",
+        }:
             continue
 
         try:
-            amount = float(payment.amount)
-        except (TypeError, ValueError):
+            transaction = (
+                verify_flutterwave_transaction_by_reference(
+                    payment.reference
+                )
+            )
+
+        except (ValueError, RuntimeError):
             continue
 
-        if amount > 0:
-            return payment
+        provider_reference = str(
+            transaction.get("tx_ref") or ""
+        ).strip()
+
+        if provider_reference != payment.reference:
+            continue
+
+        provider_status = str(
+            transaction.get("status") or ""
+        ).strip().lower()
+
+        if provider_status != "successful":
+            continue
+
+        provider_currency = str(
+            transaction.get("currency") or ""
+        ).strip().upper()
+
+        expected_currency = str(
+            payment.currency or ""
+        ).strip().upper()
+
+        if provider_currency != expected_currency:
+            continue
+
+        try:
+            provider_amount = Decimal(
+                str(transaction.get("amount"))
+            )
+
+            expected_amount = Decimal(
+                str(payment.amount)
+            )
+
+        except (
+            InvalidOperation,
+            TypeError,
+            ValueError,
+        ):
+            continue
+
+        if (
+            not provider_amount.is_finite()
+            or not expected_amount.is_finite()
+            or expected_amount <= 0
+            or provider_amount < expected_amount
+        ):
+            continue
+
+        transaction_id = transaction.get("id")
+
+        if not transaction_id:
+            continue
+
+        # Flutterwave has independently confirmed this payment.
+        payment.status = "successful"
+        payment.provider_transaction_id = str(
+            transaction_id
+        )
+
+        payment.paid_at = datetime.utcnow()
+
+        ad_request.status = "paid"
+        ad_request.moderation_status = "pending"
+
+        # Step 6 represents successful payment.
+        completed_steps = list(
+            campaign.completed_steps or []
+        )
+
+        if 6 not in completed_steps:
+            completed_steps.append(6)
+
+        campaign.completed_steps = sorted(
+            set(completed_steps)
+        )
+
+        return payment
 
     abort(
         402,
         description=(
-            "A successful advertiser payment is required "
-            "before campaign activation."
+            "A successful Flutterwave payment could not be "
+            "verified. Please confirm your payment before "
+            "submitting this campaign."
         ),
     )
 
@@ -383,10 +481,6 @@ def activate_campaign(
             ),
         )
 
-    completed_steps = set(
-        campaign.completed_steps or []
-    )
-
     is_network = (
         (campaign.ad_network or "custom_html").strip().lower()
         != "custom_html"
@@ -421,24 +515,13 @@ def activate_campaign(
             required_steps = {1, 2, 3}
         else:
             required_steps = {1, 2, 3, 5}
-
+    
     else:
-
         required_steps = {1, 2, 3, 4, 5, 6}
-
-    missing_steps = sorted(
-        required_steps - completed_steps
-    )
-
-    if missing_steps:
-        abort(
-            400,
-            description="Campaign setup is incomplete.",
-        )
-
+    
+    
+    # Validate campaign configuration first.
     if is_network:
-        # Network integrations are free admin-managed integrations.
-        # They do not require advertiser budget or campaign dates.
         validate_network_campaign(campaign)
     
         if not campaign.targets:
@@ -453,16 +536,40 @@ def activate_campaign(
     else:
         validate_campaign_for_activation(campaign)
         validate_campaign_media(campaign, source)
-
+    
+    
+    # Admin campaigns do not require advertiser payment.
     if source == "admin":
+    
         if admin_id is None:
             abort(401, description="Admin account not found.")
-
-        # No payment requirement for admin-created campaigns.
+    
     else:
-        # Do not trust the frontend's claim that payment succeeded.
-        # Verify the stored payment record on the server.
-        validate_successful_payment(ad_request, campaign)
+        # Verify payment directly with Flutterwave.
+        # This automatically completes Step 6 when successful.
+        validate_successful_payment(
+            ad_request,
+            campaign,
+        )
+    
+    
+    # Check completed steps AFTER payment verification.
+    completed_steps = set(
+        campaign.completed_steps or []
+    )
+    
+    missing_steps = sorted(
+        required_steps - completed_steps
+    )
+    
+    if missing_steps:
+        abort(
+            400,
+            description=(
+                "Campaign setup is incomplete. "
+                f"Missing steps: {', '.join(map(str, missing_steps))}."
+            ),
+        )
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 

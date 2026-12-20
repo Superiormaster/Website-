@@ -2,7 +2,6 @@ from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 import requests
-from decimal import Decimal
 from flask import current_app
 
 from app.advertising.services.catalog import (
@@ -27,10 +26,9 @@ SUPPORTED_PAYMENT_CURRENCIES = {
 }
 
 def flutterwave_headers():
-
-    secret_key = current_app.config.get(
-        "FLW_SECRET_KEY"
-    )
+    secret_key = (
+        current_app.config.get("FLW_SECRET_KEY") or ""
+    ).strip()
 
     if not secret_key:
         raise RuntimeError(
@@ -38,9 +36,7 @@ def flutterwave_headers():
         )
 
     return {
-        "Authorization": (
-            f"Bearer {secret_key}"
-        ),
+        "Authorization": f"Bearer {secret_key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
@@ -209,24 +205,28 @@ def initialize_flutterwave_card_payment(
         )
 
     payload = {
-        "amount": str(amount),
-        "currency": currency,
-        "tx_ref": tx_ref,
-
-        "redirect_url": redirect_url,
-
-        "customer": {
-            "email": customer_email,
-            "name": customer_name,
-            "phone_number": customer_phone,
-        },
-
-        "customizations": {
-            "title": title,
-            "description": (
-                "Advertising campaign payment."
-            ),
-        },
+      "amount": str(amount),
+      "currency": currency,
+      "tx_ref": tx_ref,
+      
+      "redirect_url": redirect_url,
+      
+      # Restrict this transaction to card payments.
+      "payment_options": "card",
+      
+      "customer": {
+          "email": customer_email,
+          "name": customer_name,
+          "phone_number": customer_phone,
+      },
+      
+      "customizations": {
+          "title": title,
+          "description": (
+              "Advertising campaign payment."
+          ),
+      },
+      
     }
 
     try:
@@ -261,6 +261,12 @@ def initialize_flutterwave_card_payment(
             "Flutterwave returned an invalid response."
         ) from exc
 
+    current_app.logger.info(
+        "Flutterwave initialization response: status=%s, message=%s",
+        response.status_code,
+        data.get("message"),
+    )
+  
     if response.status_code >= 400:
 
         raise ValueError(
@@ -760,3 +766,80 @@ def verify_flutterwave_transaction(
         )
 
     return data["data"]
+
+def verify_flutterwave_transaction_by_reference(tx_ref):
+    """
+    Verify a Flutterwave transaction using its reference.
+
+    Provider errors are kept separate from unsuccessful
+    transactions so the application does not mistake an
+    API outage for an unpaid transaction.
+    """
+
+    tx_ref = str(tx_ref or "").strip()
+
+    if not tx_ref:
+        raise ValueError(
+            "A valid transaction reference is required."
+        )
+
+    headers = flutterwave_headers()
+
+    url = (
+        f"{FLUTTERWAVE_BASE_URL}"
+        "/transactions/verify_by_reference"
+    )
+
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            params={"tx_ref": tx_ref},
+            timeout=30,
+        )
+
+    except requests.exceptions.Timeout as exc:
+        current_app.logger.exception(
+            "Flutterwave reference verification timed out."
+        )
+
+        raise RuntimeError(
+            "Flutterwave verification timed out. Please try again."
+        ) from exc
+
+    except requests.exceptions.RequestException as exc:
+        current_app.logger.exception(
+            "Flutterwave reference verification connection failed."
+        )
+
+        raise RuntimeError(
+            "Flutterwave verification is temporarily unavailable."
+        ) from exc
+
+    try:
+        result = response.json()
+    except ValueError:
+        result = {}
+
+    if response.status_code >= 500:
+        raise RuntimeError(
+            "Flutterwave is temporarily unavailable."
+        )
+
+    if response.status_code >= 400:
+        raise ValueError(
+            result.get(
+                "message",
+                "Could not verify this payment."
+            )
+        )
+
+    if (
+        result.get("status") != "success"
+        or not isinstance(result.get("data"), dict)
+    ):
+        raise ValueError(
+            "Flutterwave has not confirmed this transaction."
+        )
+
+    return result["data"]

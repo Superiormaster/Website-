@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { countries } from "countries-list";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import advertiserApi from "../../../services/advertiserApi";
 
 export default function Review({
@@ -27,6 +27,9 @@ export default function Review({
   currency = "NGN",
 }) {
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(
+    request?.status === "paid"
+  );
 
   const canSubmit =
     completedSteps.includes(1) &&
@@ -50,11 +53,115 @@ export default function Review({
     setPaymentOpen(true);
   };
 
-  const handlePaymentSuccess = async () => {
+  const handlePaymentSuccess = () => {
+    setPaymentConfirmed(true);
     setPaymentOpen(false);
-
-    await onSubmit();
   };
+  
+  const [cardVerificationLoading, setCardVerificationLoading] =
+    useState(false);
+  
+  const [cardVerificationMessage, setCardVerificationMessage] =
+    useState("");
+  
+  const cardVerificationStarted = useRef(false);
+  
+  useEffect(() => {
+    if (request?.status === "paid" || request?.status === "active") {
+      setPaymentConfirmed(true);
+    }
+  }, [request?.status]);
+  
+  useEffect(() => {
+    const params = new URLSearchParams(
+      window.location.search
+    );
+  
+    const txRef = params.get("tx_ref");
+    const paymentStatus = params.get("status");
+  
+    if (!txRef || cardVerificationStarted.current) {
+      return;
+    }
+  
+    cardVerificationStarted.current = true;
+  
+    const verifyReturnedCardPayment = async () => {
+      setCardVerificationLoading(true);
+      setCardVerificationMessage("");
+  
+      try {
+        if (
+          paymentStatus &&
+          paymentStatus.toLowerCase() === "cancelled"
+        ) {
+          setCardVerificationMessage(
+            "Payment was cancelled. You can try again."
+          );
+  
+          return;
+        }
+  
+        const response = await advertiserApi.post(
+          `/api/advertising/requests/${request.id}/payment/verify`,
+          {
+            tx_ref: txRef,
+          }
+        );
+  
+        const data = response?.data || response;
+  
+        if (
+          data?.success === true &&
+          data?.confirmed === true
+        ) {
+          setPaymentConfirmed(true);
+  
+          setCardVerificationMessage(
+            "Your card payment has been successfully verified."
+          );
+  
+          // Remove payment parameters from the address bar.
+          params.delete("status");
+          params.delete("tx_ref");
+          params.delete("transaction_id");
+  
+          const remainingQuery = params.toString();
+  
+          const cleanUrl =
+            window.location.pathname +
+            (remainingQuery ? `?${remainingQuery}` : "") +
+            window.location.hash;
+  
+          window.history.replaceState(
+            {},
+            document.title,
+            cleanUrl
+          );
+  
+        } else {
+          setCardVerificationMessage(
+            data?.message ||
+            "Payment has not been confirmed yet. Please wait and try again."
+          );
+        }
+  
+      } catch (err) {
+        setCardVerificationMessage(
+          err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          "Unable to verify your card payment right now. Please try again."
+        );
+      } finally {
+        setCardVerificationLoading(false);
+      }
+    };
+  
+    if (request?.id) {
+      verifyReturnedCardPayment();
+    }
+  
+  }, [request?.id]);
 
   return (
     <>
@@ -77,7 +184,7 @@ export default function Review({
 
               <p className="mt-2 text-sm leading-6 text-gray-500">
                 Check everything before paying and submitting
-                the campaign for advertising review.
+                the campaign for advertising activation.
               </p>
             </div>
 
@@ -495,46 +602,94 @@ export default function Review({
         )}
 
 
-        {/* Submit */}
+        {/* Payment and Submission */}
 
         <section className="rounded-3xl border border-indigo-400/20 bg-indigo-500/[0.04] p-6 sm:p-8">
-
+        
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-
+        
             <div>
-
+        
               <h3 className="font-black">
-                Ready to submit?
+                {paymentConfirmed
+                  ? "Payment confirmed"
+                  : "Ready to pay?"}
               </h3>
-
+        
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Pay the campaign budget first. Once payment
-                is confirmed, your campaign will be submitted
-                for advertising review.
+                {paymentConfirmed
+                  ? "Your payment is verified. Submit your campaign to approve and activate it."
+                  : "Pay the campaign budget first. Once payment is verified, you can submit your campaign for activation."}
               </p>
-
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSubmitClick}
-              disabled={!canSubmit || saving}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold disabled:cursor-not-allowed disabled:opacity-40"
-            >
-
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CreditCard className="h-4 w-4" />
+        
+              {paymentConfirmed && (
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-400">
+                  <ShieldCheck className="h-4 w-4" />
+                  Payment verified
+                </div>
               )}
-
-              Pay & Submit
-
-              <ArrowRight className="h-4 w-4" />
-
-            </button>
-
+        
+            </div>
+        
+            {!paymentConfirmed ? (
+        
+              <button
+                type="button"
+                onClick={handleSubmitClick}
+                disabled={!canSubmit || saving}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold disabled:cursor-not-allowed disabled:opacity-40"
+              >
+        
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CreditCard className="h-4 w-4" />
+                )}
+        
+                Pay Campaign
+        
+                <ArrowRight className="h-4 w-4" />
+        
+              </button>
+        
+            ) : (
+        
+              <button
+                type="button"
+                onClick={onSubmit}
+                disabled={!canSubmit || saving}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 font-bold disabled:cursor-not-allowed disabled:opacity-40"
+              >
+        
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+        
+                {saving ? "Activating..." : "Submit & Activate Campaign"}
+        
+                <ArrowRight className="h-4 w-4" />
+        
+              </button>
+        
+            )}
+        
           </div>
+
+          {/* Card payment verification feedback */}
+
+          {cardVerificationLoading && (
+            <p className="mt-4 text-sm text-indigo-300">
+              Verifying your card payment...
+            </p>
+          )}
+
+          {cardVerificationMessage && (
+            <p className="mt-3 text-sm text-indigo-300">
+              {cardVerificationMessage}
+            </p>
+          )}
 
         </section>
 
@@ -608,14 +763,40 @@ function PaymentModal({
       setPayment(data.payment || null);
 
       if (method === "card") {
-        if (!data.checkout_url) {
+        const checkoutUrl = data.checkout_url;
+      
+        if (!checkoutUrl) {
           throw new Error(
             "Flutterwave did not return a checkout URL."
           );
         }
-
-        window.location.href = data.checkout_url;
-
+      
+        let parsedUrl;
+      
+        try {
+          parsedUrl = new URL(checkoutUrl);
+        } catch {
+          throw new Error(
+            "Flutterwave returned an invalid checkout URL."
+          );
+        }
+      
+        if (
+          parsedUrl.protocol !== "https:" ||
+          !(
+            parsedUrl.hostname === "flutterwave.com" ||
+            parsedUrl.hostname.endsWith(".flutterwave.com")
+          )
+        ) {
+          throw new Error(
+            "The payment checkout URL is not trusted."
+          );
+        }
+      
+        // Leave the application and open Flutterwave checkout
+        // in the current tab.
+        window.location.assign(parsedUrl.href);
+      
         return;
       }
 
@@ -642,52 +823,63 @@ function PaymentModal({
 
   const confirmTransfer = async () => {
     if (!payment?.reference) {
-      setError(
-        "Payment reference is missing."
-      );
-
+      setError("Payment reference is missing.");
       return;
     }
-
+  
     setError("");
     setLoading(true);
-
+  
     try {
-      /*
-       * We will add this verification endpoint next.
-       */
       const response = await advertiserApi.post(
-        `/api/advertising/payments/${payment.reference}/verify`
+        `/api/advertising/requests/${request.id}/payment/verify`,
+        {
+          tx_ref: payment.reference,
+        }
       );
-
+  
       const data = response?.data || response;
-
-      if (!data?.success) {
+  
+      // Payment is not confirmed yet.
+      // Do not submit the campaign.
+      if (
+        response?.status === 202 ||
+        data?.confirmed === false
+      ) {
+        setError(
+          data?.message ||
+          "Your payment has not been confirmed yet. Please wait a little and try again."
+        );
+  
+        return;
+      }
+  
+      // Both conditions must be true.
+      if (
+        data?.success !== true ||
+        data?.confirmed !== true
+      ) {
         throw new Error(
           data?.error ||
-          "Payment has not been confirmed."
+          data?.message ||
+          "Payment could not be confirmed."
         );
       }
-
-      if (data.payment?.status !== "successful") {
-        throw new Error(
-          "Payment has not been confirmed yet."
-        );
-      }
-
+  
+      // Close payment modal and reveal Submit for Review.
       await onSuccess();
-
+  
     } catch (err) {
       setError(
         err?.response?.data?.error ||
+        err?.response?.data?.message ||
         err?.message ||
-        "Payment could not be confirmed."
+        "Payment verification is temporarily unavailable."
       );
     } finally {
       setLoading(false);
     }
   };
-
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-6">
@@ -761,8 +953,8 @@ function PaymentModal({
 
             <p className="text-xs leading-5 text-gray-500">
               Your payment is processed securely through
-              Flutterwave. Your campaign is not submitted
-              until payment is confirmed.
+              Flutterwave. After payment confirmation, you
+              can submit your campaign for advertising review.
             </p>
 
           </div>
@@ -907,13 +1099,19 @@ function PaymentModal({
                 }
               />
 
-              <TransferInfo
-                label="Account name"
-                value={
-                  transfer.account_name ||
-                  "Advertising Payment"
-                }
-              />
+              {transfer.account_name && (
+                <TransferInfo
+                  label="Account name"
+                  value={transfer.account_name}
+                />
+              )}
+  
+              {transfer.note && (
+                <TransferInfo
+                  label="Payment narration"
+                  value={transfer.note}
+                />
+              )}
 
               <TransferInfo
                 label="Account number"
@@ -1016,7 +1214,6 @@ function PaymentModal({
   );
 }
 
-
 function TransferInfo({
   label,
   value,
@@ -1037,15 +1234,15 @@ function TransferInfo({
   return (
     <div className="rounded-2xl border border-white/10 bg-gray-900/60 p-4">
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
 
           <p className="text-[11px] uppercase tracking-widest text-gray-600">
             {label}
           </p>
 
-          <p className="mt-1 truncate text-sm font-black">
+          <p className="mt-2 whitespace-normal break-all text-sm font-black leading-6 text-white">
             {value}
           </p>
 
@@ -1066,7 +1263,6 @@ function TransferInfo({
     </div>
   );
 }
-
 
 function ReviewSection({
   title,

@@ -439,15 +439,15 @@ def campaign_is_eligible(campaign):
         return True
 
     # Public advertiser campaigns must be approved.
-    #if ad_request.moderation_status != "approved":
-        #return False
+    if ad_request.moderation_status != "approved":
+        return False
 
     if ad_request.status not in {"active", "paid"}:
         return False
 
     # Advertiser campaigns must have confirmed payment.
-    #if not has_confirmed_advertiser_payment(campaign):
-        #return False
+    if not has_confirmed_advertiser_payment(campaign):
+        return False
 
     return True
 

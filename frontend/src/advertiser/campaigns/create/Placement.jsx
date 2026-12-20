@@ -89,24 +89,32 @@ export default function Placement({
     };
   }, []);
 
-  useEffect(() => {
-    setTargets(
-      (campaign?.targets || []).map((target) => ({
-        platform: target.platform,
-        placement: target.placement,
-      }))
-    );
-  }, [campaign?.targets]);
-
+  const selectedPlatformScope =
+    campaign?.platform_scope ||
+    campaign?.platform ||
+    campaign?.targets?.[0]?.platform ||
+    "both";
+  
   const platforms = useMemo(() => {
-    return catalog
-      .map((platform) => ({
-        ...platform,
-        placements: Array.isArray(platform.placements)
-          ? platform.placements
-          : [],
-      }));
-  }, [catalog]);
+    const normalizedCatalog = catalog.map((platform) => ({
+      ...platform,
+      placements: Array.isArray(platform.placements)
+        ? platform.placements
+        : [],
+    }));
+  
+    // Both means the advertiser can choose placements
+    // from Superior News and Tribe.
+    if (selectedPlatformScope === "both") {
+      return normalizedCatalog;
+    }
+  
+    // Otherwise, show only the selected platform.
+    return normalizedCatalog.filter(
+      (platform) =>
+        platform.id === selectedPlatformScope
+    );
+  }, [catalog, selectedPlatformScope]);
 
   const togglePlacement = (platform, placement) => {
     setTargets((current) => {
@@ -147,6 +155,27 @@ export default function Placement({
       selectedCount === 1 ? "" : "s"
     } selected`;
   }, [selectedCount]);
+  
+  useEffect(() => {
+    const allowedPlatforms =
+      selectedPlatformScope === "both"
+        ? ["superior-news", "tribe"]
+        : [selectedPlatformScope];
+  
+    setTargets(
+      (campaign?.targets || [])
+        .filter((target) =>
+          allowedPlatforms.includes(target.platform)
+        )
+        .map((target) => ({
+          platform: target.platform,
+          placement: target.placement,
+        }))
+    );
+  }, [
+    campaign?.targets,
+    selectedPlatformScope,
+  ]);
 
   const handleContinue = () => {
     if (!targets.length) {

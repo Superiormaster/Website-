@@ -16,7 +16,6 @@ CPM_RATES = {
         "homepage_banner": Decimal("7000"),
         "article_banner": Decimal("7000"),
         "in_content": Decimal("7000"),
-        "sidebar": Decimal("7000"),
     },
     "tribe": {
         "in_feed": Decimal("7000"),

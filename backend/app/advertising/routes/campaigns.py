@@ -1386,11 +1386,7 @@ def advertising_catalog():
 @advertiser_jwt_required
 def submit_advertiser_campaign(request_id):
 
-    advertiser = getattr(
-        request,
-        "advertiser_user",
-        None,
-    )
+    advertiser = get_current_advertiser()
 
     if not advertiser:
         return jsonify({
@@ -1399,9 +1395,6 @@ def submit_advertiser_campaign(request_id):
         }), 401
 
     try:
-        # IMPORTANT:
-        # Check that this request belongs to the authenticated
-        # advertiser before activation.
         ad_request = AdvertisingRequest.query.filter_by(
             id=request_id,
             source="public",
@@ -1425,7 +1418,7 @@ def submit_advertiser_campaign(request_id):
 
     return jsonify({
         "success": True,
-        "message": "Advertiser campaign activated successfully.",
+        "message": "Campaign submitted successfully.",
         "request": ad_request.to_dict(),
         "campaign": campaign.to_dict(),
     }), 200

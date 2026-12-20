@@ -17,7 +17,6 @@ VALID_PLACEMENTS = {
     "homepage_banner",
     "article_banner",
     "in_feed",
-    "sidebar",
     "reels",
     "community_feed",
     "challenges",
@@ -26,12 +25,10 @@ VALID_PLACEMENTS = {
 
 VALID_FORMATS = {
     "superior-news": {
-        "sponsored_article",
         "featured_promotion",
     },
 
     "tribe": {
-        "sponsored_post",
         "community_promotion",
         "brand_campaign",
         "app_promotion",

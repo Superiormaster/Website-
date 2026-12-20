@@ -1,5 +1,5 @@
 import {
-  useRef, useState
+  useRef, useState, useEffect
 } from "react";
 
 import {
@@ -138,6 +138,7 @@ export default function Creative({
   const inputRef =
     useRef(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedMediaId, setSelectedMediaId] = useState(null);
   const [
     mediaPickerOpen,
     setMediaPickerOpen,
@@ -162,6 +163,31 @@ export default function Creative({
     mode,
   });
   
+  useEffect(() => {
+    const approvedMedia = media.filter(
+      item =>
+        item.status === "ready" &&
+        (
+          item.is_approved === true ||
+          item.moderation_status === "approved"
+        )
+    );
+  
+    setSelectedMediaId(currentId => {
+      const currentStillAvailable = approvedMedia.some(
+        item => Number(item.id) === Number(currentId)
+      );
+  
+      if (currentStillAvailable) {
+        return currentId;
+      }
+  
+      return approvedMedia.length
+        ? approvedMedia[0].id
+        : null;
+    });
+  }, [media]);
+  
   const handleFiles = (event) => {
     const file = event.target.files?.[0];
   
@@ -176,49 +202,44 @@ export default function Creative({
   };
 
   const handleContinue = () => {
-
-    if (!media.length) {
-
+    const selectedMedia = media.find(
+      item =>
+        Number(item.id) === Number(selectedMediaId)
+    );
+  
+    if (!selectedMedia) {
       setError(
-        "Upload at least one advertising creative."
+        "Select an advertising creative before continuing."
       );
-
       return;
     }
-
-    const unusable =
-      media.some(
-        item =>
-          item.status !==
-            "ready"
+  
+    const approved =
+      selectedMedia.status === "ready" &&
+      (
+        selectedMedia.is_approved === true ||
+        selectedMedia.moderation_status === "approved"
       );
-
-    if (unusable) {
-
+  
+    if (!approved) {
       setError(
-        "Wait for all uploaded creatives to finish processing."
+        "The selected creative has not been approved for advertising."
       );
-
       return;
     }
-
-    const rejected =
-      media.some(
-        item =>
-          item.moderation_status ===
-          "rejected"
-      );
-
-    if (rejected) {
-
-      setError(
-        "Remove rejected creatives before continuing."
-      );
-
-      return;
-    }
-
-    onNext({});
+  
+    console.log(
+      "[Creative] Submitting approved media:",
+      {
+        id: selectedMedia.id,
+        externalMediaId: selectedMedia.media_id,
+        moderationStatus: selectedMedia.moderation_status,
+      }
+    );
+  
+    onNext({
+      media_id: selectedMedia.id,
+    });
   };
 
   const handleRemoveMedia = async (item) => {
@@ -378,8 +399,12 @@ export default function Creative({
                     );
                   }
     
+                  setSelectedMediaId(uploadedMedia.id);
+
                   await loadMedia();
+                  
                   setSelectedFile(null);
+                  setError("");
     
                 } catch (error) {
                   console.error(
@@ -423,6 +448,16 @@ export default function Creative({
                   );
 
                 const progress = uploadProgress[item.id];
+  
+                const approved =
+                  item.status === "ready" &&
+                  (
+                    item.is_approved === true ||
+                    item.moderation_status === "approved"
+                  );
+
+                const isSelected =
+                  Number(selectedMediaId) === Number(item.id);
 
                 return (
                   <div
@@ -495,6 +530,22 @@ export default function Creative({
                               : item.status
                           }
                         />
+  
+                        <button
+                          type="button"
+                          disabled={!approved}
+                          onClick={() => {
+                            setSelectedMediaId(item.id);
+                            setError("");
+                          }}
+                          className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
+                            isSelected
+                              ? "bg-emerald-500/10 text-emerald-400"
+                              : "bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20"
+                          } disabled:cursor-not-allowed disabled:opacity-40`}
+                        >
+                          {isSelected ? "Selected creative" : "Use this creative"}
+                        </button>
 
                         <button
                           type="button"
@@ -546,7 +597,14 @@ export default function Creative({
             disabled={
               uploading ||
               loading ||
-              !media.length
+              !media.some(
+                item =>
+                  item.status === "ready" &&
+                  (
+                    item.is_approved === true ||
+                    item.moderation_status === "approved"
+                  )
+              )
             }
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -629,7 +687,18 @@ export default function Creative({
         mode={mode}
         apiClient={apiClient}
         onClose={() => setMediaPickerOpen(false)}
-        onSelected={async () => {
+        onSelected={async (item) => {
+          if (item && item.selected === true) {
+            setSelectedMediaId(item.id);
+            setError("");
+          } else if (
+            item &&
+            item.selected === false &&
+            Number(selectedMediaId) === Number(item.id)
+          ) {
+            setSelectedMediaId(null);
+          }
+        
           await loadMedia();
         }}
       />

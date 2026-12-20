@@ -1,6 +1,7 @@
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || ""
 ).replace(/\/+$/, "");
+import { requestWithRetry } from "../../../utils/network/requestWithRetry";
 
 
 function buildUrl(path) {
@@ -159,7 +160,7 @@ export async function fetchTribePosts({
   }
 
   try {
-    const response = await fetch(
+    const response = await requestWithRetry(
       buildUrl(
         `/api/advertising/boost/tribe/posts?${params.toString()}`
       ),
@@ -320,9 +321,7 @@ export async function createBoostCampaign({
 
       tribes: Array.isArray(audience?.tribes)
         ? audience.tribes
-        : Array.isArray(audience?.tribes)
-          ? audience.tribes
-          : [],
+        : [],
 
       age_min: Number(
         audience?.ageMin ?? audience?.age_min ?? 18
@@ -442,10 +441,12 @@ export async function getBoostCampaign({
     boostId === null ||
     String(boostId).trim() === ""
   ) {
-    throw new Error("A valid Boost campaign ID is required.");
+    throw new Error(
+      "A valid Boost campaign ID is required."
+    );
   }
 
-  const response = await fetch(
+  const response = await requestWithRetry(
     buildUrl(
       `/api/advertising/boost/campaigns/drafts/${encodeURIComponent(
         String(boostId).trim()
@@ -462,9 +463,11 @@ export async function getBoostCampaign({
     }
   );
 
-  Response = parseBoostResponse(response);
-  console.log("get post", Response)
-  return Response
+  const result = await parseBoostResponse(response);
+
+  console.log("[Boost API] Campaign loaded:", result);
+
+  return result;
 }
 
 export async function updateBoostCampaign({
@@ -487,7 +490,11 @@ export async function updateBoostCampaign({
   }
 
   const response = await fetch(
-    `${API_BASE_URL}/api/advertising/boost/campaigns/drafts/${boostId}`,
+    buildUrl(
+      `/api/advertising/boost/campaigns/drafts/${encodeURIComponent(
+        String(boostId)
+      )}`
+    ),
     {
       method: "PATCH",
       credentials: "include",
@@ -550,9 +557,11 @@ export async function confirmBoostCampaignPayment({
     }
   );
 
-  Response = parseBoostResponse(response);
-  console.log("payment response", Response)
-  return Response
+  const result = await parseBoostResponse(response);
+
+  console.log("payment response", result);
+  
+  return result;
 }
 
 export function getApiBaseUrl() {

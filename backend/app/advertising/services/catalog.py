@@ -113,7 +113,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "150000",
+                "price": "153296",  # Was 150000
                 "currency": "NGN",
             },
 
@@ -136,7 +136,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "100000",
+                "price": "102198",  # Was 100000
                 "currency": "NGN",
             },
 
@@ -159,7 +159,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "75000",
+                "price": "76648",  # Was 75000
                 "currency": "NGN",
             },
         },
@@ -212,7 +212,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "80000",
+                "price": "81758",  # Was 80000
                 "currency": "NGN",
             },
 
@@ -235,7 +235,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "100000",
+                "price": "102198",  # Was 100000
                 "currency": "NGN",
             },
 
@@ -258,7 +258,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "60000",
+                "price": "61319",  # Was 60000
                 "currency": "NGN",
             },
 
@@ -281,7 +281,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "80000",
+                "price": "81758",  # Was 80000
                 "currency": "NGN",
             },
 
@@ -304,7 +304,7 @@ PLACEMENT_SPECS = {
                     "video",
                 ],
 
-                "price": "80000",
+                "price": "81758",  # Was 80000
                 "currency": "NGN",
             },
         },

@@ -7,12 +7,23 @@ import {
   removeAdvertiserTokens,
 } from "../utils/advertiserAuth";
 
+import { installAxiosRetry } from "../utils/network/axiosRetry";
+
+import {
+  NETWORK_TIMEOUT_MS,
+} from "../utils/network/retryPolicy";
+
+
+/* =========================================================
+   ADVERTISER API CLIENT
+========================================================= */
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL;
 
 const advertiserApi = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: NETWORK_TIMEOUT_MS,
 });
 
 let refreshPromise = null;
@@ -198,7 +209,7 @@ const refreshAdvertiserAccessToken = async () => {
                 `Bearer ${refreshToken}`,
             },
 
-            timeout: 30000,
+            timeout: 60000,
           }
         )
 
@@ -293,166 +304,113 @@ advertiserApi.interceptors.request.use(
   }
 );
 
-
 /* =========================================================
    RESPONSE INTERCEPTOR
+   ADVERTISER TOKEN REFRESH
 ========================================================= */
 
 advertiserApi.interceptors.response.use(
-
   (response) => {
-
     logResponse(response);
-
     return response;
   },
 
   async (error) => {
-
     logError(error);
 
-    const originalRequest =
-      error.config;
+    const originalRequest = error.config;
 
-    if (error.response) {
+    /*
+     * Handle expired advertiser access tokens.
+     */
 
-      if (
-        error.response.status === 401 &&
-        originalRequest &&
-        !originalRequest._retry &&
-        !originalRequest.url?.includes(
-          "/auth/login"
-        ) &&
-        !originalRequest.url?.includes(
-          "/auth/google"
-        ) &&
-        !originalRequest.url?.includes(
-          "/auth/refresh"
-        )
-      ) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes("/auth/login") &&
+      !originalRequest.url?.includes("/auth/google") &&
+      !originalRequest.url?.includes("/auth/refresh")
+    ) {
+      console.group(
+        "%c[ADVERTISER AUTH] 401 → Attempting token refresh",
+        "color: #d97706; font-weight: bold;"
+      );
 
-        console.group(
-          "%c[ADVERTISER AUTH] 401 → Attempting token refresh",
-          "color: #d97706; font-weight: bold;"
-        );
+      console.log("Original request:", originalRequest.url);
+      console.groupEnd();
+
+      originalRequest._retry = true;
+
+      try {
+        const newAccessToken =
+          await refreshAdvertiserAccessToken();
+
+        originalRequest.headers =
+          originalRequest.headers || {};
+
+        originalRequest.headers.Authorization =
+          `Bearer ${newAccessToken}`;
 
         console.log(
-          "Original request:",
+          "[ADVERTISER AUTH] Retrying original request:",
           originalRequest.url
         );
 
-        console.groupEnd();
+        return advertiserApi(originalRequest);
 
-        originalRequest._retry = true;
-
-        try {
-
-          const newAccessToken =
-            await refreshAdvertiserAccessToken();
-
-          originalRequest.headers =
-            originalRequest.headers || {};
-
-          originalRequest.headers.Authorization =
-            `Bearer ${newAccessToken}`;
-
-          console.log(
-            "%c[ADVERTISER AUTH] Retrying original request",
-            "color: #16a34a; font-weight: bold;",
-            originalRequest.url
-          );
-
-          return advertiserApi(
-            originalRequest
-          );
-
-        } catch (refreshError) {
-
-          console.error(
-            "%c[ADVERTISER AUTH] Token refresh failed",
-            "color: #dc2626; font-weight: bold;",
-            refreshError
-          );
-
-          removeAdvertiserTokens();
-
-          if (
-            window.location.pathname.startsWith(
-              "/advertiser"
-            ) &&
-            !window.location.pathname.includes(
-              "/advertiser/login"
-            )
-          ) {
-
-            window.location.href =
-              "/advertiser/login";
-          }
-
-          return Promise.reject(
-            refreshError
-          );
-        }
-      }
-
-      /*
-       * Refresh itself failed.
-       */
-      if (
-        error.response.status === 401 &&
-        originalRequest?.url?.includes(
-          "/auth/refresh"
-        )
-      ) {
-
+      } catch (refreshError) {
         console.error(
-          "%c[ADVERTISER AUTH] Refresh token rejected",
-          "color: #dc2626; font-weight: bold;",
-          error.response.data
+          "[ADVERTISER AUTH] Token refresh failed:",
+          refreshError
         );
 
         removeAdvertiserTokens();
 
         if (
-          window.location.pathname.startsWith(
-            "/advertiser"
-          ) &&
-          !window.location.pathname.includes(
-            "/advertiser/login"
-          )
+          window.location.pathname.startsWith("/advertiser") &&
+          !window.location.pathname.includes("/advertiser/login")
         ) {
-
-          window.location.href =
-            "/advertiser/login";
+          window.location.href = "/advertiser/login";
         }
+
+        return Promise.reject(refreshError);
       }
+    }
 
-    } else if (error.request) {
+    /*
+     * If the refresh token itself is rejected,
+     * clear advertiser authentication.
+     */
 
+    if (
+      error.response?.status === 401 &&
+      originalRequest?.url?.includes("/auth/refresh")
+    ) {
       console.error(
-        "%c[ADVERTISER API] No response from server",
-        "color: #dc2626; font-weight: bold;"
+        "[ADVERTISER AUTH] Refresh token rejected",
+        error.response.data
       );
 
-      console.error(
-        "Request:",
-        error.request
-      );
+      removeAdvertiserTokens();
 
-    } else {
-
-      console.error(
-        "%c[ADVERTISER API] Request configuration error",
-        "color: #dc2626; font-weight: bold;"
-      );
-
-      console.error(
-        error.message
-      );
+      if (
+        window.location.pathname.startsWith("/advertiser") &&
+        !window.location.pathname.includes("/advertiser/login")
+      ) {
+        window.location.href = "/advertiser/login";
+      }
     }
 
     return Promise.reject(error);
   }
 );
+
+/* =========================================================
+   AUTOMATIC NETWORK RETRIES
+   INSTALLED AFTER AUTHENTICATION HANDLING
+========================================================= */
+
+installAxiosRetry(advertiserApi);
 
 export default advertiserApi;

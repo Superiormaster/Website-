@@ -25,7 +25,7 @@ export default function Tribe() {
       description:
         "Open Tribe instantly in your browser and enjoy the full community experience as a Progressive Web App.",
       label: "Launch Tribe",
-      href: "https://tribe.example.com",
+      href: "https://tribe-app.app",
       external: true,
       primary: true,
     },
@@ -176,16 +176,21 @@ export default function Tribe() {
                   <ArrowRight className="h-4 w-4" />
                 </a>
 
-                <Link
-                  to="/platforms"
+                <a
+                  href="#about"
                   className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 px-6 py-3.5 text-sm font-bold text-gray-200 backdrop-blur transition hover:bg-white/10"
                 >
                   About Tribe
-                </Link>
+                </a>
 
               </div>
 
               <div className="mt-9 flex flex-wrap gap-x-6 gap-y-3 text-sm text-gray-500">
+
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-indigo-400" />
+                  Tribes
+                </span>
 
                 <span className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-indigo-400" />
@@ -200,6 +205,11 @@ export default function Tribe() {
                 <span className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-indigo-400" />
                   Sports
+                </span>
+
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-indigo-400" />
+                  Reels
                 </span>
 
               </div>
@@ -281,26 +291,131 @@ export default function Tribe() {
 
 
       {/* =========================================================
-          INTRO
+          ABOUT TRIBE
       ========================================================= */}
-      <section className="border-y border-white/10 bg-white/[0.02] px-6 py-20">
-
-        <div className="mx-auto max-w-4xl text-center">
-
-          <p className="text-sm font-bold uppercase tracking-widest text-indigo-400">
-            Built for connection
-          </p>
-
-          <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">
-            One place for the things that bring people together.
-          </h2>
-
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-gray-400">
-            Tribe brings social interaction, communities,
-            conversations, entertainment and sports into one
-            growing digital ecosystem.
-          </p>
-
+      <section
+        id="about"
+        className="scroll-mt-20 border-y border-white/10 bg-white/[0.02] px-6 py-24"
+      >
+        <div className="mx-auto max-w-5xl">
+      
+          <div className="mx-auto max-w-3xl text-center">
+      
+            <p className="text-sm font-bold uppercase tracking-widest text-indigo-400">
+              About Tribe
+            </p>
+      
+            <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+              More than social networking.
+              <span className="block text-indigo-400">
+                A place to find your Tribe.
+              </span>
+            </h2>
+      
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-gray-400 sm:text-lg">
+              Tribe is a social platform developed by Superior Master
+              Int'l to bring people, interests, conversations and
+              experiences together in one place.
+            </p>
+      
+          </div>
+      
+          <div className="mt-16 grid gap-8 md:grid-cols-2">
+      
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+      
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
+                <Users className="h-6 w-6" />
+              </div>
+      
+              <h3 className="mt-6 text-xl font-bold text-white">
+                Built around shared interests
+              </h3>
+      
+              <p className="mt-4 text-sm leading-7 text-gray-400">
+                Discover communities, meet people with similar
+                interests, participate in discussions and become
+                part of conversations that matter to you.
+              </p>
+      
+            </div>
+      
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+      
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
+                <MessageCircle className="h-6 w-6" />
+              </div>
+      
+              <h3 className="mt-6 text-xl font-bold text-white">
+                Connection without boundaries
+              </h3>
+      
+              <p className="mt-4 text-sm leading-7 text-gray-400">
+                Connect through private messaging, share experiences,
+                discover creators and engage with people across
+                different interests and locations.
+              </p>
+      
+            </div>
+      
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+      
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
+                <Play className="h-6 w-6" />
+              </div>
+      
+              <h3 className="mt-6 text-xl font-bold text-white">
+                Discover and express yourself
+              </h3>
+      
+              <p className="mt-4 text-sm leading-7 text-gray-400">
+                Share posts, explore short-form videos, discover
+                interesting content and express yourself through
+                the experiences you create and share.
+              </p>
+      
+            </div>
+      
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+      
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
+                <Trophy className="h-6 w-6" />
+              </div>
+      
+              <h3 className="mt-6 text-xl font-bold text-white">
+                A world of shared experiences
+              </h3>
+      
+              <p className="mt-4 text-sm leading-7 text-gray-400">
+                From sports and competitions to entertainment
+                and everyday conversations, Tribe creates more
+                opportunities to participate in things you enjoy.
+              </p>
+      
+            </div>
+      
+          </div>
+      
+          <div className="mt-14 text-center">
+      
+            <p className="text-lg font-semibold text-gray-300">
+              Your interests. Your conversations. Your people.
+            </p>
+      
+            <p className="mt-3 text-sm text-gray-500">
+              Everything comes together on Tribe.
+            </p>
+      
+            <a
+              href="#download"
+              className="mt-7 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-indigo-500"
+            >
+              Get Started with Tribe
+              <ArrowRight className="h-4 w-4" />
+            </a>
+      
+          </div>
+      
         </div>
       </section>
 

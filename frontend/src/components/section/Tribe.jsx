@@ -29,16 +29,6 @@ export default function Tribe() {
       external: true,
       primary: true,
     },
-    {
-      icon: Smartphone,
-      title: "Android App",
-      description:
-        "Take Tribe with you wherever you go. Download the Android app for a fast, native mobile experience.",
-      label: "Download for Android",
-      href: "https://play.google.com/",
-      external: true,
-      primary: false,
-    },
   ];
   /*{
       icon: Smartphone,
@@ -49,7 +39,19 @@ export default function Tribe() {
       href: "https://apps.apple.com/",
       external: true,
       primary: false,
-    },*/
+    },
+    
+    {
+      icon: Smartphone,
+      title: "Android App",
+      description:
+        "Take Tribe with you wherever you go. Download the Android app for a fast, native mobile experience.",
+      label: "Download for Android",
+      href: "https://play.google.com/",
+      external: true,
+      primary: false,
+    },
+    */
 
   const features = [
     {
